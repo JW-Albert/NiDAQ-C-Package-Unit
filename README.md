@@ -1,173 +1,111 @@
-# NiDAQ C++ 數據採集系統
+# NiDAQ-C-Package-Unit
 
-**NiDAQ C++ 數據採集系統** 是一個基於 C++ 開發的高性能數據採集工具，專為 NI（National Instruments）硬體設計。該專案提供了簡化的 API 介面，支援多通道數據採集、實時數據處理和 CSV 格式輸出。
+讀取 NI MAX 匯出的 INI 設定，從 NI-DAQmx 裝置連續採集多通道類比訊號，分段存成 CSV 的 C++ 命令列程式。
 
-## 🚀 功能特點
+> **使用多通道資料前請先看這裡：** 目前寫出的 CSV 欄位與通道不對應，讀檔時必須重新排列。見[輸出格式](#輸出格式)。
 
-- **多通道數據採集**：支援同時採集多個通道的類比信號
-- **實時數據處理**：使用多執行緒技術實現高效能的實時數據處理
-- **CSV 格式輸出**：自動將採集數據保存為 CSV 格式，便於後續分析
-- **INI 配置檔案**：支援通過 INI 檔案進行硬體參數配置
-- **模組化設計**：清晰的類別結構，便於擴展和維護
-- **跨平台支援**：支援 Windows 和 Linux 系統
+## 用途
 
-## 📋 系統需求
+程式直接讀取 NI MAX 匯出的通道、量程與感測器設定，不需要在程式裡重寫一份。更換通道或裝置時，換掉 INI 檔即可，不必重新編譯。
 
-### 硬體需求
-- NI-DAQmx 相容的數據採集硬體
-- 支援的 NI 設備（如 USB-6000 系列、PCIe 系列等）
+## 驗證狀態
 
-### 軟體需求
-- **編譯器**：GCC 4.9+ 或 MinGW-w64
-- **C++ 標準**：C++11 或更高版本
-- **作業系統**：Windows 10/11 或 Linux
-- **NI-DAQmx 驅動程式**：需要安裝 NI-DAQmx 驅動程式
+- 實機：尚未驗證。repo 內的 `API/NiDAQ.ini` 全部是模擬裝置（`DevIsSimulated = 1`）。
+- 目前的 Makefile 只適用 Windows 與 MinGW-w64。它連結 `lib64/msvc` 下的函式庫，在 Linux 上無法連結。
 
-## 🛠️ 安裝與編譯
+## 快速開始
 
-### 1. 克隆專案
+需要 Windows、MinGW-w64（支援 C++17）與 NI-DAQmx 驅動程式。沒有 NI 硬體時，可在 NI MAX 建立模擬裝置，名稱要與 `API/NiDAQ.ini` 相同。
+
 ```bash
-git clone https://github.com/JW-Albert/NiDAQ_C_via_Package.git
-cd NiDAQ_C_via_Package
-```
-
-### 2. 安裝依賴
-確保您的系統已安裝：
-- NI-DAQmx 驅動程式
-- GCC 編譯器（Windows 用戶建議使用 MinGW-w64）
-
-### 3. 編譯專案
-
-#### 使用 Makefile（推薦）
-```bash
-# 清理之前的編譯檔案
-mingw32-make clean
-
-# 編譯專案
-mingw32-make
-```
-
-#### 手動編譯
-```bash
-g++ -std=c++17 -pthread -I./include -I./include/iniReader -I./include/NiDAQmx/include \
-    main.cpp include/NiDAQ.cpp include/CSVWriter.cpp \
-    include/iniReader/INIReader.cpp include/iniReader/ini.c \
-    -L./include/NiDAQmx/lib64/msvc -lNIDAQmx -static-libgcc -static-libstdc++ \
-    -o main.exe
-```
-
-### 4. 運行程式
-```bash
+git clone https://github.com/JW-Albert/NiDAQ-C-Package-Unit.git
+cd NiDAQ-C-Package-Unit
+mingw32-make -B
 ./main.exe
 ```
 
-## 📁 專案結構
+`-B` 會強制重新編譯。repo 內含先前的 `.o` 與 `main.exe`，不加的話可能沿用舊檔。
 
-```
-NiDAQ_C_via_Package/
-├── main.cpp                 # 主程式入口
-├── Makefile                 # 編譯配置文件
-├── README.md               # 專案說明文件
-├── API/                    # 配置文件目錄
-│   ├── Master.ini         # 主配置文件
-│   └── NiDAQ.ini          # NI-DAQ 硬體配置
-├── include/                # 標頭檔案和源碼
-│   ├── NiDAQ.h            # NI-DAQ 處理類別標頭檔
-│   ├── NiDAQ.cpp          # NI-DAQ 處理類別實現
-│   ├── CSVWriter.h        # CSV 寫入器標頭檔
-│   ├── CSVWriter.cpp      # CSV 寫入器實現
-│   ├── iniReader/         # INI 檔案讀取器
-│   │   ├── INIReader.h
-│   │   ├── INIReader.cpp
-│   │   ├── ini.h
-│   │   └── ini.c
-│   └── NiDAQmx/           # NI-DAQmx 庫檔案
-│       ├── include/       # 標頭檔案
-│       └── lib64/         # 庫檔案
-├── Master_ini_Maker/      # INI 檔案生成工具
-│   ├── main.cpp
-│   └── Makefile
-└── output/                # 輸出數據目錄
-    └── NiDAQ/            # NI-DAQ 數據輸出
-```
+啟動後終端會持續印出 `NiDAQ Program Count`，並在 `output/NiDAQ/` 產生 CSV。按 `Ctrl+C` 結束。請在專案根目錄執行，因為設定與輸出都使用相對路徑。
 
-## ⚙️ 配置說明
+## 設定
 
-### 主配置文件 (API/Master.ini)
+`API/Master.ini` 決定每個檔案包含幾次讀取，每次讀取為 1 秒的資料：
+
 ```ini
 [SaveUnit]
-second = 10    # 數據保存間隔（秒）
+second = 2
 ```
 
-### NI-DAQ 配置文件 (API/NiDAQ.ini)
-```ini
-[DAQ]
-device = Dev1              # 設備名稱
-channels = ai0,ai1,ai2     # 採集通道
-sampleRate = 1000          # 採樣率 (Hz)
-bufferSize = 1000          # 緩衝區大小
+也可以用 `Master_ini_Maker` 產生這個檔案，須在該目錄內執行：
+
+```bash
+cd Master_ini_Maker
+make
+./main
 ```
 
-## 📊 輸出格式
+`API/NiDAQ.ini` 是 NI MAX 的匯出檔。程式只讀取下列欄位，其餘區段（Scale、Chassis、Module）會略過：
 
-程式會將採集的數據保存為 CSV 格式，檔案結構如下：
-- **檔案位置**：`output/NiDAQ/`
-- **檔案命名**：`datadir_YYYYMMDD_HHMMSS.csv`
-- **數據格式**：每行包含時間戳和所有通道的數據值
+| 區段 | 使用的欄位 |
+|---|---|
+| `DAQmxChannel`（共用） | `ChanType`、`PhysicalChanName`、`AI.MeasType`、`AI.Min`、`AI.Max` |
+| `DAQmxChannel`（電流） | `AI.CurrentShunt.Resistance` |
+| `DAQmxChannel`（加速度） | `AI.Accel.Sensitivity`、`AI.Excit.Val` |
+| `DAQmxTask`（只用第一個） | `SampClk.Rate`、`SampQuant.SampPerChan` |
 
-## 🔧 故障排除
+支援的 `AI.MeasType` 為 `Voltage`、`Current` 與 `Accelerometer`。
 
-### 常見編譯錯誤
+## 輸出格式
 
-1. **C++ 標準支援問題**
-   ```
-   error: This file requires compiler and library support for the ISO C++ 2011 standard
-   ```
-   **解決方案**：確保使用 `-std=c++11` 或更高版本的編譯參數
+檔名為 `YYYY_MM_DD_HH_MM_SS_mmm.csv`，時間是寫檔時間。檔案沒有標題列，也沒有時間戳欄位。
 
-2. **NIDAQmx.h 找不到**
-   ```
-   fatal error: NIDAQmx.h: No such file or directory
-   ```
-   **解決方案**：檢查包含路徑是否正確指向 `./include/NiDAQmx/include`
+**欄位順序有錯。** 程式以「先放完一個通道，再放下一個」的順序讀取資料，寫檔時卻當成「每列一個時間點」。因此在多通道時，同一列的數值其實是同一通道的連續樣本。單一通道不受影響。
 
-3. **庫檔案連結失敗**
-   ```
-   cannot find -lnidaqmx: No such file or directory
-   ```
-   **解決方案**：確保使用正確的庫檔案路徑（Windows 使用 MSVC 格式）
+設取樣率為 `S`、通道數為 `C`。每 `S` 列是一次讀取的資料塊，可以這樣還原：
 
-### 運行時問題
+```python
+import numpy as np
 
-1. **設備未連接**：確保 NI 硬體正確連接並安裝驅動程式
-2. **權限不足**：以管理員身份運行程式
-3. **配置文件錯誤**：檢查 INI 檔案格式和參數設置
+S, C = 12800, 5  # 取樣率、通道數
+raw = np.loadtxt("output/NiDAQ/<檔名>.csv", delimiter=",", ndmin=2)
+data = raw.reshape(-1, C, S).transpose(0, 2, 1).reshape(-1, C)  # 每欄一個通道
+```
 
-## 🤝 貢獻指南
+通道順序是 INI 區段名稱的字母順序，不是 `Channels` 欄位的順序。以 repo 內的設定為例，依序是 `Acceleration_0`、`Acceleration_1`、`Acceleration_2`、`Current`、`Voltage`。
 
-歡迎提交 Issue 和 Pull Request 來改善這個專案。
+## 架構
 
-### 開發環境設置
-1. Fork 本專案
-2. 創建功能分支：`git checkout -b feature/new-feature`
-3. 提交變更：`git commit -am 'Add new feature'`
-4. 推送分支：`git push origin feature/new-feature`
-5. 提交 Pull Request
+```mermaid
+flowchart LR
+    INI["API/NiDAQ.ini"] --> T["NiDAQHandler<br/>建立工作"]
+    T --> R["讀取執行緒<br/>每次 1 秒"]
+    R --> B["共用緩衝區<br/>只留最新一塊"]
+    B --> M["主迴圈<br/>累積 N 塊"]
+    M --> C["CSVWriter<br/>output/NiDAQ/"]
+```
 
-## 📄 授權條款
+## 關鍵設計決策
 
-本專案採用 MIT 授權條款 - 詳見 [LICENSE](LICENSE) 檔案
+- **沿用 NI MAX 的 INI。** 重複填寫通道設定容易出錯，所以直接解析匯出檔。代價是檔案很長，而且多數欄位不會生效。
+- **讀取與寫檔分開。** 讀取在獨立執行緒，寫檔不會直接擋住 `DAQmxReadAnalogF64`。代價是兩邊共用一個緩衝區，而目前沒有加鎖。
+- **靜態連結 GCC 執行階段函式庫。** 執行的電腦不必另外安裝 MinGW 執行階段，代價是執行檔較大。
 
-## 📞 聯絡資訊
+## 限制
 
-- **作者**：JW-Albert
-- **專案網址**：https://github.com/JW-Albert/NiDAQ_C_via_Package
-- **問題回報**：請使用 GitHub Issues
+- 多通道 CSV 欄位錯置，如上所述。
+- 緩衝區只保留最新一塊且沒有鎖。主迴圈來不及處理時會漏掉資料，或讀到新舊混合的內容，程式不會警告。
+- 資料先留在記憶體，累積到 `second` 次才寫檔。按 `Ctrl+C` 時，尚未寫出的資料會遺失。
+- 讀取發生錯誤後，讀取執行緒會停止，但主程式不會結束。
+- 主迴圈沒有等待，會持續占用一個 CPU 核心。
 
-## 🔄 更新日誌
+## 相關專案
 
-### v1.0.0
-- 初始版本發布
-- 支援多通道數據採集
-- 實時 CSV 數據輸出
-- INI 配置文件支援
+- [DAQ-Utility](https://github.com/JW-Albert/DAQ-Utility)：Linux 版，同時採集 NI-DAQmx 與兩個音效裝置，並已改為每列一個時間點的讀取順序。
+
+## 授權
+
+本 repo 目前沒有 `LICENSE` 檔案。第三方檔案依各自的授權：
+
+- `include/NiDAQmx/`：National Instruments 的標頭檔與函式庫，版權屬 National Instruments。
+- `include/iniReader/`：[inih](https://github.com/benhoyt/inih)，BSD-3-Clause，Copyright (C) 2009-2020 Ben Hoyt。
